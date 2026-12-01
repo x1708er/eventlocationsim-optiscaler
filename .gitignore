@@ -1,0 +1,36 @@
+.venv/
+analysis/
+build/
+project.binary
+tools/gdre/
+tools/llvm-mingw/
+tools/__pycache__/
+__pycache__/
+*.pyc
+
+# Generated release packages and binaries
+shipping/*.zip
+shipping/*.tar.gz
+shipping/optiscaler-live/*.dll
+shipping/optiscaler-live/*.exe
+shipping/optiscaler-live/*.gdc
+
+# Nested repositories and generated engine files
+**/.git/
+engine/godot/bin/
+engine/godot/.scons*
+engine/godot/**/*.o
+engine/godot/**/*.os
+engine/godot/**/*.a
+engine/godot/**/*.gen.*
+engine/godot/**/__pycache__/
+
+# Only the FidelityFX API headers are needed to compile the integration.
+vendor/FidelityFX-SDK/*
+!vendor/FidelityFX-SDK/Kits/
+vendor/FidelityFX-SDK/Kits/*
+!vendor/FidelityFX-SDK/Kits/FidelityFX/
+vendor/FidelityFX-SDK/Kits/FidelityFX/*
+!vendor/FidelityFX-SDK/Kits/FidelityFX/api/
+vendor/FidelityFX-SDK/Kits/FidelityFX/api/*
+!vendor/FidelityFX-SDK/Kits/FidelityFX/api/include/
