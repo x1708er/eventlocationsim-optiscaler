@@ -30,9 +30,12 @@
 
 #include "text_server_extension.h"
 
+#include "core/object/class_db.h" // IWYU pragma: keep. `GDVIRTUAL_BIND` macro.
+
 void TextServerExtension::_bind_methods() {
 	GDVIRTUAL_BIND(_has_feature, "feature");
 	GDVIRTUAL_BIND(_get_name);
+	GDVIRTUAL_BIND(_get_short_name);
 	GDVIRTUAL_BIND(_get_features);
 
 	GDVIRTUAL_BIND(_free_rid, "rid");
@@ -57,6 +60,7 @@ void TextServerExtension::_bind_methods() {
 
 	GDVIRTUAL_BIND(_font_set_data, "font_rid", "data");
 	GDVIRTUAL_BIND(_font_set_data_ptr, "font_rid", "data_ptr", "data_size");
+	GDVIRTUAL_BIND(_font_validate, "font_rid");
 
 	GDVIRTUAL_BIND(_font_set_face_index, "font_rid", "face_index");
 	GDVIRTUAL_BIND(_font_get_face_index, "font_rid");
@@ -112,6 +116,14 @@ void TextServerExtension::_bind_methods() {
 
 	GDVIRTUAL_BIND(_font_set_modulate_color_glyphs, "font_rid", "modulate");
 	GDVIRTUAL_BIND(_font_is_modulate_color_glyphs, "font_rid");
+
+	GDVIRTUAL_BIND(_font_get_palette_count, "font_rid");
+	GDVIRTUAL_BIND(_font_get_palette_name, "font_rid", "index");
+	GDVIRTUAL_BIND(_font_get_palette_colors, "font_rid", "index");
+	GDVIRTUAL_BIND(_font_set_palette_custom_colors, "font_rid", "colors");
+	GDVIRTUAL_BIND(_font_get_palette_custom_colors, "font_rid");
+	GDVIRTUAL_BIND(_font_get_used_palette, "font_rid");
+	GDVIRTUAL_BIND(_font_set_used_palette, "font_rid", "index");
 
 	GDVIRTUAL_BIND(_font_set_hinting, "font_rid", "hinting");
 	GDVIRTUAL_BIND(_font_get_hinting, "font_rid");
@@ -345,7 +357,7 @@ void TextServerExtension::_bind_methods() {
 
 	GDVIRTUAL_BIND(_shaped_text_get_dominant_direction_in_range, "shaped", "start", "end");
 
-	GDVIRTUAL_BIND(_shaped_text_get_carets, "shaped", "position", "caret");
+	GDVIRTUAL_BIND(_shaped_text_get_carets, "shaped", "position", "r_caret");
 	GDVIRTUAL_BIND(_shaped_text_get_selection, "shaped", "start", "end");
 
 	GDVIRTUAL_BIND(_shaped_text_hit_test_grapheme, "shaped", "coord");
@@ -401,6 +413,16 @@ bool TextServerExtension::has_feature(Feature p_feature) const {
 String TextServerExtension::get_name() const {
 	String ret = "Unknown";
 	GDVIRTUAL_CALL(_get_name, ret);
+	return ret;
+}
+
+String TextServerExtension::get_short_name() const {
+	String ret = "unknown";
+	GDVIRTUAL_CALL(_get_short_name, ret);
+	if (ret == "unknown") {
+		// Fall back to a simplified version of the full name if not overridden.
+		ret = get_name().to_lower().replace_char(' ', '_');
+	}
 	return ret;
 }
 
@@ -500,6 +522,12 @@ void TextServerExtension::font_set_data(const RID &p_font_rid, const PackedByteA
 
 void TextServerExtension::font_set_data_ptr(const RID &p_font_rid, const uint8_t *p_data_ptr, int64_t p_data_size) {
 	GDVIRTUAL_CALL(_font_set_data_ptr, p_font_rid, p_data_ptr, p_data_size);
+}
+
+bool TextServerExtension::font_validate(const RID &p_font_rid) const {
+	bool ret = false;
+	GDVIRTUAL_CALL(_font_validate, p_font_rid, ret);
+	return ret;
 }
 
 void TextServerExtension::font_set_face_index(const RID &p_font_rid, int64_t p_index) {
@@ -686,6 +714,43 @@ bool TextServerExtension::font_is_modulate_color_glyphs(const RID &p_font_rid) c
 	bool ret = false;
 	GDVIRTUAL_CALL(_font_is_modulate_color_glyphs, p_font_rid, ret);
 	return ret;
+}
+
+int64_t TextServerExtension::font_get_palette_count(const RID &p_font_rid) const {
+	int64_t ret = 0;
+	GDVIRTUAL_CALL(_font_get_palette_count, p_font_rid, ret);
+	return ret;
+}
+
+String TextServerExtension::font_get_palette_name(const RID &p_font_rid, int64_t p_index) const {
+	String ret;
+	GDVIRTUAL_CALL(_font_get_palette_name, p_font_rid, p_index, ret);
+	return ret;
+}
+Vector<Color> TextServerExtension::font_get_palette_colors(const RID &p_font_rid, int64_t p_index) const {
+	Vector<Color> ret;
+	GDVIRTUAL_CALL(_font_get_palette_colors, p_font_rid, p_index, ret);
+	return ret;
+}
+
+void TextServerExtension::font_set_palette_custom_colors(const RID &p_font_rid, const Vector<Color> &p_colors) {
+	GDVIRTUAL_CALL(_font_set_palette_custom_colors, p_font_rid, p_colors);
+}
+
+Vector<Color> TextServerExtension::font_get_palette_custom_colors(const RID &p_font_rid) const {
+	Vector<Color> ret;
+	GDVIRTUAL_CALL(_font_get_palette_custom_colors, p_font_rid, ret);
+	return ret;
+}
+
+int64_t TextServerExtension::font_get_used_palette(const RID &p_font_rid) const {
+	int64_t ret = 0;
+	GDVIRTUAL_CALL(_font_get_used_palette, p_font_rid, ret);
+	return ret;
+}
+
+void TextServerExtension::font_set_used_palette(const RID &p_font_rid, int64_t p_index) {
+	GDVIRTUAL_CALL(_font_set_used_palette, p_font_rid, p_index);
 }
 
 void TextServerExtension::font_set_hinting(const RID &p_font_rid, TextServer::Hinting p_hinting) {
@@ -1413,13 +1478,13 @@ bool TextServerExtension::shaped_text_is_ready(const RID &p_shaped) const {
 }
 
 const Glyph *TextServerExtension::shaped_text_get_glyphs(const RID &p_shaped) const {
-	GDExtensionConstPtr<const Glyph> ret;
+	GDExtensionPtr<const Glyph> ret;
 	GDVIRTUAL_CALL(_shaped_text_get_glyphs, p_shaped, ret);
 	return ret;
 }
 
 const Glyph *TextServerExtension::shaped_text_sort_logical(const RID &p_shaped) {
-	GDExtensionConstPtr<const Glyph> ret;
+	GDExtensionPtr<const Glyph> ret;
 	GDVIRTUAL_CALL(_shaped_text_sort_logical, p_shaped, ret);
 	return ret;
 }
@@ -1473,7 +1538,7 @@ int64_t TextServerExtension::shaped_text_get_ellipsis_pos(const RID &p_shaped) c
 }
 
 const Glyph *TextServerExtension::shaped_text_get_ellipsis_glyphs(const RID &p_shaped) const {
-	GDExtensionConstPtr<const Glyph> ret;
+	GDExtensionPtr<const Glyph> ret;
 	GDVIRTUAL_CALL(_shaped_text_get_ellipsis_glyphs, p_shaped, ret);
 	return ret;
 }

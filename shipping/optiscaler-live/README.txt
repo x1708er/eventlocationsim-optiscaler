@@ -40,6 +40,6 @@ at Licenses/OptiScaler-GPLv3.txt. Corresponding source code, including engine
 changes and build instructions, is available at no additional charge as the
 source archive in the same release. OptiScaler:
 https://github.com/optiscaler/OptiScaler (release v0.9.5). Godot:
-https://github.com/godotengine/godot (4.6.2, modified). AMD and Intel
+https://github.com/godotengine/godot (4.8.0, modified). AMD and Intel
 libraries retain their respective licenses in Licenses/; they are not
 copyleft components. No original game files are redistributed.

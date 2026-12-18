@@ -37,6 +37,6 @@ Das Gesamtpaket wird unter GNU GPL v3 angeboten. Der vollstaendige Lizenztext li
 Der zugehoerige Quelltext einschliesslich Engine-Aenderungen und Build-Rezept ist
 ohne weitere Kosten im selben Release als Quellarchiv verfuegbar. OptiScaler:
 https://github.com/optiscaler/OptiScaler (Commit/Release v0.9.5). Godot:
-https://github.com/godotengine/godot (4.6.2, veraendert). AMD- und Intel-
+https://github.com/godotengine/godot (4.8.0, veraendert). AMD- und Intel-
 Bibliotheken behalten ihre eigenen Lizenzen unter Licenses/; sie sind keine
 Copyleft-Komponenten. Keine Originaldateien des Spiels werden weitergegeben.

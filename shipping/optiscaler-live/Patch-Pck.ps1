@@ -15,6 +15,50 @@ $HeaderSize = 112
 $DirOffsetPos = 0x20
 $BackupPath = "$PckPath.fsr4-backup.json"
 
+function Get-Hex {
+    param([byte[]]$Data)
+    return ([BitConverter]::ToString($Data) -replace '-', '').ToLowerInvariant()
+}
+
+function Get-EngineVersion {
+    param([byte[]]$Header)
+    return "$([BitConverter]::ToUInt32($Header, 8)).$([BitConverter]::ToUInt32($Header, 12)).$([BitConverter]::ToUInt32($Header, 16))"
+}
+
+function Read-Backup {
+    param([string]$Path)
+    $backup = Get-Content -Raw $Path | ConvertFrom-Json
+    if ($backup.target -ne $TargetPath) {
+        throw 'Backup gehört nicht zu diesem Patch.'
+    }
+    return $backup
+}
+
+function Test-BackupData {
+    param([string]$Path, [uint64]$FileBase, $Backup)
+    $stream = $null
+    try {
+        $size = [uint64]$Backup.size
+        $offset = $FileBase + [uint64]$Backup.offset
+        $stream = [System.IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
+        if ($offset -gt [uint64]$stream.Length -or $size -gt [uint64]$stream.Length - $offset -or $size -gt [int]::MaxValue) {
+            return $false
+        }
+        $stream.Position = $offset
+        $reader = New-Object System.IO.BinaryReader($stream)
+        $data = $reader.ReadBytes([int]$size)
+        return $data.Length -eq $size -and (Get-Hex -Data (Get-Md5 -Data $data)) -eq $Backup.md5
+    }
+    catch {
+        return $false
+    }
+    finally {
+        if ($stream -ne $null) {
+            $stream.Dispose()
+        }
+    }
+}
+
 function Read-Pck {
     param([string]$Path)
     $stream = [System.IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
@@ -113,17 +157,37 @@ if ($Action -eq 'patch') {
     $newMd5 = Get-Md5 -Data $newData
     $pck = Read-Pck -Path $PckPath
     $entry = Find-TargetEntry -Entries $pck.Entries
+    $engine = Get-EngineVersion -Header $pck.Header
+    $backup = $null
 
-    if (-not (Test-Path $BackupPath)) {
-        $backup = [pscustomobject]@{
-            target = $TargetPath
-            offset = $entry.Offset
-            size = $entry.Size
-            md5 = ([BitConverter]::ToString($entry.Md5) -replace '-', '').ToLowerInvariant()
-            flags = $entry.Flags
+    if (Test-Path $BackupPath) {
+        $backup = Read-Backup -Path $BackupPath
+        $backupEngine = $backup.engine_version
+        if ($backupEngine -ne $null -and "$backupEngine" -ne $engine) {
+            $backup = $null
         }
-        $backup | ConvertTo-Json | Set-Content -Encoding UTF8 $BackupPath
+        elseif (-not (Test-BackupData -Path $PckPath -FileBase $pck.FileBase -Backup $backup)) {
+            if ($backupEngine -ne $null) {
+                throw 'Die Originaldaten im PCK-Backup sind beschädigt oder gehören zu einem anderen Spielstand.'
+            }
+            $backup = $null
+        }
+        elseif ($backup.patched_md5 -ne $null -and (Get-Hex -Data $entry.Md5) -ne $backup.md5 -and (Get-Hex -Data $entry.Md5) -ne $backup.patched_md5) {
+            throw 'Der PCK-Eintrag wurde seit dem letzten Patch verändert; Backup wird nicht ersetzt.'
+        }
     }
+
+    $source = if ($backup -eq $null) { $entry } else { $backup }
+    $backup = [pscustomobject]@{
+        target = $TargetPath
+        offset = $source.Offset
+        size = $source.Size
+        md5 = $(if ($backup -eq $null) { Get-Hex -Data $entry.Md5 } else { $source.md5 })
+        flags = $source.Flags
+        engine_version = $engine
+        patched_md5 = Get-Hex -Data $newMd5
+    }
+    $backup | ConvertTo-Json | Set-Content -Encoding UTF8 $BackupPath
 
     $stream = [System.IO.File]::Open($PckPath, 'Open', 'ReadWrite', 'None')
     try {
@@ -152,13 +216,21 @@ else {
     if (-not (Test-Path $BackupPath)) {
         throw "Kein Backup gefunden: $BackupPath"
     }
-    $backup = Get-Content -Raw $BackupPath | ConvertFrom-Json
-    if ($backup.target -ne $TargetPath) {
-        throw 'Backup gehört nicht zu diesem Patch.'
-    }
+    $backup = Read-Backup -Path $BackupPath
 
     $pck = Read-Pck -Path $PckPath
+    $engine = Get-EngineVersion -Header $pck.Header
+    if ($backup.engine_version -ne $null -and "$($backup.engine_version)" -ne $engine) {
+        throw "Das Backup gehört zu Godot $($backup.engine_version), die PCK verwendet Godot $engine. Installation nach dem Spielupdate zuerst aktualisieren."
+    }
+    if (-not (Test-BackupData -Path $PckPath -FileBase $pck.FileBase -Backup $backup)) {
+        throw 'Die Originaldaten im PCK-Backup sind nicht mehr vorhanden oder beschädigt. Spielupdate zuerst mit dem Installer einspielen.'
+    }
     $entry = Find-TargetEntry -Entries $pck.Entries
+    $currentMd5 = Get-Hex -Data $entry.Md5
+    if ($backup.patched_md5 -ne $null -and $currentMd5 -ne $backup.md5 -and $currentMd5 -ne $backup.patched_md5) {
+        throw 'Der aktuelle PCK-Eintrag gehört weder zum Backup noch zum installierten Patch.'
+    }
     $entry.Offset = [uint64]$backup.offset
     $entry.Size = [uint64]$backup.size
     $md5Bytes = [byte[]]::new(16)

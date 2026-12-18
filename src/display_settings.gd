@@ -88,6 +88,7 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _apply_scaling() -> void:
+	Engine.max_fps = 0
 	var viewport := get_tree().root
 	viewport.scaling_3d_scale = render_scale
 	viewport.scaling_3d_mode = scaling_mode
@@ -216,6 +217,7 @@ func _apply() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var window := get_window()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED, window.get_window_id())
 	if not NATIVE_WINDOW.can_manage(window):
 		return
 	window.borderless = false
@@ -229,5 +231,4 @@ func _apply() -> void:
 		var maximum := Vector2i(maxi(640, usable.size.x - 60), maxi(360, usable.size.y - 80))
 		window.size = Vector2i(clampi(_window_size.x, 640, maximum.x), clampi(_window_size.y, 360, maximum.y))
 		window.position = _window_position if _window_rect_saved and usable.encloses(Rect2i(_window_position, window.size)) else usable.position + Vector2i(Vector2(usable.size - window.size) * 0.5)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED, window.get_window_id())
 	NATIVE_WINDOW.grab.call_deferred(self)

@@ -64,14 +64,49 @@ def backup_path(pck_path: Path) -> Path:
     return pck_path.with_name(pck_path.name + BACKUP_SUFFIX)
 
 
+def engine_version(header: bytes) -> str:
+    return ".".join(str(part) for part in struct.unpack_from("<III", header, 8))
+
+
+def backup_data_is_valid(pck_path: Path, file_base: int, backup: dict) -> bool:
+    try:
+        size = int(backup["size"])
+        with pck_path.open("rb") as f:
+            f.seek(file_base + int(backup["offset"]))
+            data = f.read(size)
+        return len(data) == size and md5_bytes(data).hex() == backup["md5"]
+    except (KeyError, OSError, ValueError):
+        return False
+
+
+def read_backup(path: Path) -> dict:
+    backup = json.loads(path.read_text(encoding="utf-8"))
+    if backup.get("target") != TARGET_PATH:
+        raise ValueError("Backup gehört nicht zu diesem Patch.")
+    return backup
+
+
 def patch(pck_path: Path, gdc_path: Path):
     new_data = gdc_path.read_bytes()
     new_md5 = md5_bytes(new_data)
     header, entries, file_base = read_pck(pck_path)
     entry = find_entry(entries)
+    version = engine_version(header)
     backup_file = backup_path(pck_path)
+    backup = None
+    if backup_file.exists():
+        backup = read_backup(backup_file)
+        backup_engine = backup.get("engine_version")
+        if backup_engine is not None and backup_engine != version:
+            backup = None
+        elif not backup_data_is_valid(pck_path, file_base, backup):
+            if backup_engine is not None:
+                raise ValueError("Die Originaldaten im PCK-Backup sind beschädigt oder gehören zu einem anderen Spielstand.")
+            backup = None
+        elif backup.get("patched_md5") and entry["md5"].hex() not in {backup["md5"], backup["patched_md5"]}:
+            raise ValueError("Der PCK-Eintrag wurde seit dem letzten Patch verändert; Backup wird nicht ersetzt.")
 
-    if not backup_file.exists():
+    if backup is None:
         backup = {
             "target": TARGET_PATH,
             "offset": entry["offset"],
@@ -79,7 +114,9 @@ def patch(pck_path: Path, gdc_path: Path):
             "md5": entry["md5"].hex(),
             "flags": entry["flags"],
         }
-        backup_file.write_text(json.dumps(backup, indent=2), encoding="utf-8")
+    backup["engine_version"] = version
+    backup["patched_md5"] = new_md5.hex()
+    backup_file.write_text(json.dumps(backup, indent=2), encoding="utf-8")
 
     with pck_path.open("r+b") as f:
         f.seek(0, 2)
@@ -105,12 +142,17 @@ def restore(pck_path: Path):
     backup_file = backup_path(pck_path)
     if not backup_file.exists():
         raise ValueError(f"Kein Backup gefunden: {backup_file}")
-    backup = json.loads(backup_file.read_text(encoding="utf-8"))
-    if backup.get("target") != TARGET_PATH:
-        raise ValueError("Backup gehört nicht zu diesem Patch.")
+    backup = read_backup(backup_file)
 
-    _, entries, _ = read_pck(pck_path)
+    header, entries, file_base = read_pck(pck_path)
+    version = engine_version(header)
+    if backup.get("engine_version") is not None and backup["engine_version"] != version:
+        raise ValueError(f"Das Backup gehört zu Godot {backup['engine_version']}, die PCK verwendet Godot {version}. Installation nach dem Spielupdate zuerst aktualisieren.")
+    if not backup_data_is_valid(pck_path, file_base, backup):
+        raise ValueError("Die Originaldaten im PCK-Backup sind nicht mehr vorhanden oder beschädigt. Spielupdate zuerst mit dem Installer einspielen.")
     entry = find_entry(entries)
+    if backup.get("patched_md5") and entry["md5"].hex() not in {backup["md5"], backup["patched_md5"]}:
+        raise ValueError("Der aktuelle PCK-Eintrag gehört weder zum Backup noch zum installierten Patch.")
     entry["offset"] = int(backup["offset"])
     entry["size"] = int(backup["size"])
     entry["md5"] = bytes.fromhex(backup["md5"])

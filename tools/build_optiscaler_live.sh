@@ -24,6 +24,9 @@ install -m 0644 "$RELEASE_DIR/amd_fidelityfx_upscaler_vk.dll" "$PACKAGE_DIR/amd_
 install -m 0644 "$RELEASE_DIR/libxess.dll" "$PACKAGE_DIR/libxess.dll"
 install -m 0644 "$RELEASE_DIR"/Licenses/* "$PACKAGE_DIR/Licenses/"
 cd "$ROOT_DIR"
-tools/gdre/gdre_tools.x86_64 --headless --compile=src/display_settings.gd --bytecode=4.6.2 --output=build/optiscaler-live
+tools/gdre/gdre_tools.x86_64 --headless --compile=src/display_settings.gd --bytecode=4.8.0 --output=build/optiscaler-live
 install -m 0644 build/optiscaler-live/display_settings.gdc "$PACKAGE_DIR/display_settings.gdc"
+install -m 0644 tools/live_patcher.py "$PACKAGE_DIR/live_patcher.py"
+install -m 0644 tools/Patch-Pck.ps1 "$PACKAGE_DIR/Patch-Pck.ps1"
+install -m 0644 tools/Update-EngineBackup.ps1 "$PACKAGE_DIR/Update-EngineBackup.ps1"
 chmod +x "$PACKAGE_DIR"/*.sh

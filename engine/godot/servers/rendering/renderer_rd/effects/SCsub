@@ -9,6 +9,10 @@ Import("env")
 
 env_effects = env.Clone()
 
+# metal-cpp headers for Metal FX
+if env["metal"]:
+    env_effects.Prepend(CPPPATH=["#thirdparty/metal-cpp"])
+
 fsr4_sdk_path = os.environ.get("FSR4_SDK_PATH", "")
 if env["platform"] == "windows" and fsr4_sdk_path:
 	fsr4_sdk_path = os.path.abspath(fsr4_sdk_path)
@@ -39,7 +43,7 @@ def areatex_builder(target, source, env):
 #define AREATEX_SIZE (AREATEX_HEIGHT * AREATEX_PITCH)
 
 inline constexpr const unsigned char area_tex_png[] = {{
-    {methods.format_buffer(buffer, 1)}
+	{methods.format_buffer(buffer, 1)}
 }};
 """)
 
@@ -58,7 +62,7 @@ def searchtex_builder(target, source, env):
 #define SEARCHTEX_SIZE (SEARCHTEX_HEIGHT * SEARCHTEX_PITCH)
 
 inline constexpr const unsigned char search_tex_png[] = {{
-    {methods.format_buffer(buffer, 1)}
+	{methods.format_buffer(buffer, 1)}
 }};
 """)
 
@@ -79,8 +83,6 @@ env.servers_sources += thirdparty_obj
 module_obj = []
 
 env_effects.add_source_files(module_obj, "*.cpp")
-if env["metal"]:
-    env_effects.add_source_files(module_obj, "metal_fx.mm")
 env.servers_sources += module_obj
 
 # Needed to force rebuilding the module files when the thirdparty library is updated.

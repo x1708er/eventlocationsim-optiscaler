@@ -2,7 +2,7 @@
 
 **[Deutsche Version](README.de.md)**
 
-Vendor-neutral upscaling mod for the Windows version of EVENTLOCATION SIMULATOR. The modified Godot 4.6.2 engine provides OptiScaler 0.9.5 with color, depth, jitter, and motion vectors through the FidelityFX Vulkan API. OptiScaler can then use FSR, XeSS, or DLSS. The original game does not support any of these upscalers.
+Vendor-neutral upscaling mod for the Windows version of EVENTLOCATION SIMULATOR. The modified Godot 4.8.0 engine provides OptiScaler 0.9.5 with color, depth, jitter, and motion vectors through the FidelityFX Vulkan API. OptiScaler can then use FSR, XeSS, or DLSS. The original game does not support any of these upscalers.
 
 ## Installation
 
